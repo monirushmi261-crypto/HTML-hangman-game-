@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Real Hangman Game</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f2f5;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 15px;
+            box-sizing: border-box;
+        }
+
+        .game-container {
+            background-color: #ffffff;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            text-align: center;
+            max-width: 450px;
+            width: 100%;
+        }
+
+        h1 {
+            color: #333;
+            margin: 0 0 15px 0;
+        }
+
+        /* Question Box Style */
+        .question-box {
+            background-color: #eef2f7;
+            border-left: 5px solid #3498db;
+            padding: 12px;
+            border-radius: 4px;
+            font-size: 1.05rem;
+            color: #2c3e50;
+            margin-bottom: 20px;
+            font-weight: 500;
+        }
+
+        /* Gallows Graphic Design */
+        .gallows-container {
+            width: 120px;
+            height: 140px;
+            margin: 10px auto;
+            position: relative;
+        }
+
+        .line {
+            position: absolute;
+            background-color: #2c3e50;
+            display: none; /* Hidden by default */
+        }
+
+        /* Drawing parts using CSS positions */
+        .base { width: 60px; height: 4px; bottom: 0; left: 10px; display: block; } /* Base always shows */
+        .pole { width: 4px; height: 130px; bottom: 0; left: 38px; }
+        .beam { width: 50px; height: 4px; top: 10px; left: 38px; }
+        .rope { width: 4px; height: 20px; top: 10px; left: 84px; }
+        
+        .head { 
+            width: 20px; height: 20px; border: 3px solid #2c3e50; 
+            border-radius: 50%; top: 30px; left: 73px; display: none; 
+        }
+        .body-line { width: 4px; height: 40px; top: 54px; left: 84px; }
+        .left-arm { width: 25px; height: 4px; top: 65px; left: 61px; transform: rotate(-30deg); }
+        .right-arm { width: 25px; height: 4px; top: 65px; left: 87px; transform: rotate(30deg); }
+        .left-leg { width: 25px; height: 4px; top: 105px; left: 63px; transform: rotate(-45deg); }
+        .right-leg { width: 25px; height: 4px; top: 105px; left: 85px; transform: rotate(45deg); }
+
+        .word-display {
+            font-size: 1.8rem;
+            letter-spacing: 8px;
+            margin: 15px 0;
+            font-weight: bold;
+            color: #2c3e50;
+            min-height: 35px;
+        }
+
+        .status {
+            font-size: 0.95rem;
+            margin: 5px 0;
+            color: #666;
+        }
+
+        .input-section {
+            margin: 15px 0;
+        }
+
+        input[type="text"] {
+            font-size: 1.2rem;
+            padding: 8px;
+            width: 45px;
+            text-align: center;
+            border: 2px solid #bdc3c7;
+            border-radius: 6px;
+            text-transform: lowercase;
+        }
+
+        button {
+            font-size: 1.1rem;
+            padding: 9px 18px;
+            background-color: #3498db;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-left: 8px;
+        }
+
+        .message {
+            font-weight: bold;
+            font-size: 1rem;
+            margin: 10px 0;
+            min-height: 22px;
+        }
+
+        .success { color: #27ae60; }
+        .error { color: #c0392b; }
+        .info { color: #e67e22; }
+
+        .restart-btn {
+            background-color: #2ecc71;
+            display: none;
+            margin: 15px auto 0 auto;
+        }
+    </style>
+</head>
+<body>
+
+<div class="game-container">
+    <h1>Hangman</h1>
+    
+    <!-- Question Display Box -->
+    <div class="question-box" id="questionBox">Question loading...</div>
+
+    <!-- Real Hangman Visual Figure -->
+    <div class="gallows-container">
+        <div class="line base"></div>
+        <div class="line pole" id="hang-1"></div>
+        <div class="line beam" id="hang-2"></div>
+        <div class="line rope" id="hang-3"></div>
+        <div class="head" id="hang-4"></div>
+        <div class="line body-line" id="hang-5"></div>
+        <!-- Both arms show together, both legs show together to make 6 total stages -->
+        <div class="line left-arm" id="hang-6-L"></div>
+        <div class="line right-arm" id="hang-6-R"></div>
+        <div class="line left-leg" id="hang-7-L"></div>
+        <div class="line right-leg" id="hang-7-R"></div>
+    </div>
+    
+    <!-- Secret Word Spaces -->
+    <div class="word-display" id="wordDisplay">_ _ _ _ _</div>
+    
+    <div class="status">Attempts Left: <strong id="attemptsLeft">6</strong></div>
+    <div class="status">Guessed Letters: <span id="guessedLetters">None</span></div>
+
+    <div class="message" id="message"></div>
+
+    <!-- User Input Control -->
+    <div class="input-section" id="inputSection">
+        <input type="text" id="letterInput" maxlength="1" autofocus autocomplete="off">
+        <button onclick="makeGuess()">Guess</button>
+    </div>
+
+    <button class="restart-btn" id="restartBtn" onclick="initGame()">Play Again</button>
+</div>
+
+<script>
+    // Word Bank containing Words teamed up with Questions
+    const gameData = [
+        { word: "python", hint: "What popular programming language is named after a giant snake?" },
+        { word: "compiler", hint: "What software converts code written by humans into machine code?" },
+        { word: "keyboard", hint: "What physical computer hardware device is used to type letters and numbers?" },
+        { word: "mobile", hint: "What type of handheld telephone device are you most likely playing this game on?" },
+        { word: "internet", hint: "What global network connects computers worldwide to share information?" }
+    ];
+
+    let currentItem = {};
+    let secretWord = "";
+    let guessedWord = [];
+    let attemptsLeft = 6;
+    let guessedLetters = [];
+
+    // Elements
+    const questionBox = document.getElementById("questionBox");
+    const wordDisplayEl = document.getElementById("wordDisplay");
+    const attemptsLeftEl = document.getElementById("attemptsLeft");
+    const guessedLettersEl = document.getElementById("guessedLetters");
+    const messageEl = document.getElementById("message");
+    const inputSection = document.getElementById("inputSection");
+    const letterInput = document.getElementById("letterInput");
+    const restartBtn = document.getElementById("restartBtn");
+
+    function initGame() {
+        // Pick a random dataset
+        currentItem = gameData[Math.floor(Math.random() * gameData.length)];
+        secretWord = currentItem.word;
+        guessedWord = Array(secretWord.length).fill("_");
+        attemptsLeft = 6;
+        guessedLetters = [];
+        
+        // Setup text data
+        questionBox.textContent = "Question: " + currentItem.hint;
+        messageEl.textContent = "";
+        messageEl.className = "message";
+        letterInput.value = "";
+        inputSection.style.display = "block";
+        restartBtn.style.display = "none";
+        
+        // Completely clear the visual hangman lines
+        for(let i = 1; i <= 7; i++) {
+            let el = document.getElementById(`hang-${i}`);
+            if(el) el.style.display = "none";
+        }
+        document.getElementById("hang-6-L").style.display = "none";
+        document.getElementById("hang-6-R").style.display = "none";
+        document.getElementById("hang-7-L").style.display = "none";
+        document.getElementById("hang-7-R").style.display = "none";
+
+        updateUI();
+    }
+
+    function updateUI() {
+        wordDisplayEl.textContent = guessedWord.join(" ");
+        attemptsLeftEl.textContent = attemptsLeft;
+        guessedLettersEl.textContent = guessedLetters.length > 0 ? guessedLetters.join(", ") : "None";
+    }
+
+    // Function to visually draw the person depending on how many mistakes were made
+    function drawHangman(errors) {
+        if (errors === 1) document.getElementById("hang-1").style.display = "block"; // Pole
+        if (errors === 2) document.getElementById("hang-2").style.display = "block"; // Beam
+        if (errors === 3) document.getElementById("hang-3").style.display = "block"; // Rope
+        if (errors === 4) document.getElementById("hang-4").style.display = "block"; // Head
+        if (errors === 5) document.getElementById("hang-5").style.display = "block"; // Body
+        if (errors === 6) { 
+            // Arms and Legs show on final failures
+            document.getElementById("hang-6-L").style.display = "block";
+            document.getElementById("hang-6-R").style.display = "block";
+            document.getElementById("hang-7-L").style.display = "block";
+            document.getElementById("hang-7-R").style.display = "block";
+        }
+    }
+
+    function makeGuess() {
+        const guess = letterInput.value.toLowerCase().trim();
+        letterInput.value = "";
+        letterInput.focus();
+
+        if (!guess || !/[a-z]/i.test(guess)) {
+            showMessage("Please enter a letter.", "info");
+            return;
+        }
+
+        if (guessedLetters.includes(guess)) {
+            showMessage(`You already tried '${guess}'.`, "info");
+            return;
+        }
+
+        guessedLetters.push(guess);
+
+        if (secretWord.includes(guess)) {
+            showMessage(`Correct! '${guess}' is in the word.`, "success");
+            for (let i = 0; i < secretWord.length; i++) {
+                if (secretWord[i] === guess) {
+                    guessedWord[i] = guess;
+                }
+            }
+        } else {
+            attemptsLeft--;
+            // Draw the current part based on standard mistakes (6 max)
+            let errorStage = 6 - attemptsLeft;
+            drawHangman(errorStage);
+            showMessage(`Wrong! '${guess}' is not in the word.`, "error");
+        }
+
+        updateUI();
+        checkGameOver();
+    }
+
+    function showMessage(text, type) {
+        messageEl.textContent = text;
+        messageEl.className = `message ${type}`;
+    }
+
+    function checkGameOver() {
+        if (!guessedWord.includes("_")) {
+            showMessage(`✨ Awesome! You won! The word was "${secretWord}".`, "success");
+            endGame();
+        } else if (attemptsLeft <= 0) {
+            showMessage(`❌ Game Over! The word was "${secretWord}".`, "error");
+            endGame();
+        }
+    }
+
+    function endGame() {
+        inputSection.style.display = "none";
+        restartBtn.style.display = "block";
+    }
+
+    letterInput.addEventListener("keypress", function(e) {
+        if (e.key === "Enter") makeGuess();
+    });
+
+    initGame();
+</script>
+
+</body>
+</html>
